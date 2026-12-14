@@ -18,25 +18,25 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const RETRYABLE = new Set([408, 425, 429, 500, 502, 503, 504]);
 
 // Scrape a URL and extract structured JSON matching `schema`.
-// Uses the v1 /scrape endpoint with the json format. Retries transient failures
+// Uses the v2 /scrape endpoint with the json format. Retries transient failures
 // (timeouts / rate limits / 5xx) with backoff so one slow page doesn't drop a brand.
 export async function scrapeExtract(url, schema, prompt, { retries = 3, proxy = "basic", waitFor = 5000 } = {}) {
   let last = { ok: false, status: 0, json: null, raw: null };
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      const res = await fetch(`${BASE}/v1/scrape`, {
+      const res = await fetch(`${BASE}/v2/scrape`, {
         method: "POST",
         headers: authHeader(),
         body: JSON.stringify({
           url,
           onlyMainContent: true,
-          formats: ["json"],
-          jsonOptions: { schema, prompt },
+          formats: [{ type: "json", schema, prompt }],
           waitFor: Number(process.env.FIRECRAWL_WAIT || waitFor),
           timeout: 60000,
           blockAds: true,
+          maxAge: 0,
           // per-channel proxy: Amazon's block page returns 200, so "auto" never
-          // escalates — the caller forces "stealth" for it.
+          // escalates — the caller forces "enhanced" (v1's "stealth") for it.
           proxy: process.env.FIRECRAWL_PROXY || proxy,
         }),
       });
